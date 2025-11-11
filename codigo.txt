@@ -1,0 +1,186 @@
+/ UNIVERSIDAD – TAREA 4 BIG DATA (MongoDB)
+ * Autor: Edwin Montoya
+ * Descripción:
+ * Este archivo contiene la ejecución completa de:
+ *  * Normalización de datos
+ *  * Consultas básicas
+ *  * Consultas con filtros
+ *  * Consultas con operadores
+ *  * Agregaciones realizadas en MongoDB Compass
+ * Todo el código está comentado para facilitar la lectura y la evaluación académica.
+ 
+ * 1. VERIFICACIÓN DE IMPORTACIÓN
+ ******************************************************************************************/
+
+// Verificamos un documento para confirmar que la importación del CSV se realizó correctamente
+// Una vez importado el database, verificamos si ha quedado debidamente importado (todos los datos en string
+
+db.trm.findOne()
+
+// Ahora convertimos los datos (la columna valor a numero y las vigencias a fecha
+
+
+db.trm.find().forEach(doc => {
+
+    // 1. LIMPIAR Y CONVERTIR EL VALOR A NÚMERO
+    const nuevoValor = parseFloat(
+        doc.VALOR
+           .replace(/\$/g, "")
+           .replace(/,/g, "")
+    );
+
+    // 2. FUNCIÓN QUE CONVIERTE "DD/MM/YYYY" → Date("YYYY-MM-DD")
+    function convertirFecha(fechaTexto) {
+        const partes = fechaTexto.split("/");
+        return new Date(`${partes[2]}-${partes[1]}-${partes[0]}`);
+    }
+
+    const desdeISO = convertirFecha(doc.VIGENCIADESDE);
+    const hastaISO = convertirFecha(doc.VIGENCIAHASTA);
+
+    // 3. ACTUALIZAR EL DOCUMENTO
+    db.trm.updateOne(
+        { _id: doc._id },
+        {
+            $set: {
+                valor: nuevoValor,
+                unidad: doc.UNIDAD,
+                vigenciaDesde: desdeISO,
+                vigenciaHasta: hastaISO
+            },
+            $unset: {
+                VALOR: "",
+                UNIDAD: "",
+                VIGENCIADESDE: "",
+                VIGENCIAHASTA: ""
+            }
+        }
+    );
+});
+
+// Ahora verificamos que se haya normalizado y cambiado los tipos de datos para cada columna:
+
+db.trm.findOne()
+
+// Ahora realizamos las consultas que pide la guía
+
+// Consulta 1: Mostrar los primeros 10 documentos
+db.trm.find().limit(10)
+
+// Consulta 2: Buscar todos los registros de un día específico
+db.trm.find({
+  vigenciaDesde: ISODate("2025-11-06T00:00:00.000Z")
+})
+
+// Consulta 3: TRM mayor a 4000
+db.trm.find({
+  valor: { $gt: 4000 }
+}).limit(10)
+
+// Consulta 4: Actualizar un documento
+db.trm.updateOne(
+  { valor: 3839.47 },
+  { $set: { fuente: "datos.gov.co" } }
+)
+
+// Verificación Consulta 4
+db.trm.findOne({ valor: 3839.47 })
+
+// Consulta 5: Eliminar un documento
+db.trm.deleteOne({ valor: 0 })
+
+// A continuación realizaremos las consultas con filtro
+
+// Filtrar por un día específico
+db.trm.find({
+  vigenciaDesde: ISODate("2025-11-06T00:00:00.000Z")
+})
+
+// Filtrar registros entre dos fechas
+db.trm.find({
+  vigenciaDesde: {
+    $gte: ISODate("2025-10-01T00:00:00.000Z"),
+    $lte: ISODate("2025-10-31T00:00:00.000Z")
+  }
+})
+
+// Filtrar TRM dentro de un rango de valores
+db.trm.find({
+  valor: { $gte: 3800, $lte: 3900 }
+})
+
+// A continuación realizaremos las consultas con operadores
+
+// Operador $gt (mayor que)
+db.trm.find({
+  valor: { $gt: 4000 }
+})
+
+// Operador $lt (menor que)
+db.trm.find({
+  valor: { $lt: 3500 }
+})
+
+// Operador $or
+db.trm.find({
+  $or: [
+    { valor: { $gt: 4000 } },
+    { valor: { $lt: 3500 } }
+  ]
+})
+
+// Operador $regex
+db.trm.find({
+  unidad: { $regex: /^C/ }
+})
+
+// Operador $in (lista de valores)
+db.trm.find({
+  unidad: { $in: ["COP", "USD"] }
+})
+
+// Ahora continuamos con las agregaciones
+
+// Agregación 1: Promedio Anual de la TRM
+// Para ello vamos a COMPASS, seleccionamos trm, vamos a la pestaña Agrgations y damos click en + Stage, ahora seleccionamos el stage $group
+{
+  _id: { year: { $year: "$vigenciaDesde" } },
+  promedioAnual: { $avg: "$valor" }
+}
+
+// Agregamos otro stage y seleccionamos el stage $sort
+{ "_id.year": 1 }
+
+// Ahora le damos Run y obtenemos los resultados para analisis
+
+// Agregación 2: Maximo anual (si se quiere se puede editar los mismos stage utilizados en la agregación 1)
+// Stage $group
+{
+  _id: { year: { $year: "$vigenciaDesde" } },
+  maximoTRM: { $max: "$valor" }
+}
+// Stage $sort
+{ "_id.year": 1 }
+
+// Agregación 3: Maximo Anual
+// Stage $group
+{
+  _id: { year: { $year: "$vigenciaDesde" } },
+  minimoTRM: { $min: "$valor" }
+}
+// Stage $sort
+{ "_id.year": 1 }
+
+// Agregación 4: Total de registros por año
+// Stage $group
+{
+  _id: { year: { $year: "$vigenciaDesde" } },
+  totalRegistros: { $sum: 1 }
+}
+// stage $sort
+{ "_id.year": 1 }
+
+
+
+
+
